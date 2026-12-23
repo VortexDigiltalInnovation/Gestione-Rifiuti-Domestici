@@ -33,3 +33,6 @@ Ripeti l'attivazione su ogni dispositivo che deve ricevere gli avvisi (fino a 20
 - Gli orari vengono aggiornati sul Worker ogni volta che modifichi orari, tipi o orario del promemoria, e ogni volta che apri l'app. Sono pianificati 8 settimane in avanti: apri l'app almeno una volta ogni due mesi.
 - Per cambiare l'orario basta modificarlo nell'app.
 - Per disattivare: spegni l'interruttore nell'app (la sottoscrizione viene rimossa dal Worker).
+
+## Crediti immagini
+Icone da game-icons.net (CC BY 3.0).
