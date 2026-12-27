@@ -238,6 +238,35 @@ header { background:var(--bg); border-bottom:0; }
 </style>
 <style>html:not([data-theme="classic"]) .cl, html[data-theme="classic"] .sk { display: none; }</style>
 <script>try { if (localStorage.getItem('rs_theme') === 'classic') { document.documentElement.dataset.theme = 'classic'; document.getElementById('skin').media = 'not all'; document.querySelector('meta[name="theme-color"]').content = '#065f46'; } } catch (e) {}</script>
+<style>
+/* 6.7: home in una schermata */
+#tab-dashboard { display:flex; flex-direction:column; gap:8px; }
+#tab-dashboard[hidden], #tab-dashboard [hidden] { display:none !important; }
+#tab-dashboard .card { margin:0; padding:10px 12px; gap:6px; }
+#tab-dashboard .card-title { font-size:1.05rem; margin-top:0; margin-bottom:0; }
+#tab-dashboard .chips { display:flex; flex-wrap:wrap; gap:6px 14px; }
+#tab-dashboard .trash { display:flex; align-items:center; gap:8px; padding:0; margin:0; border:0; }
+#tab-dashboard .trash .pic { width:48px; height:48px; }
+#tab-dashboard .trash .nm { font-size:1.15rem; }
+#tab-dashboard .alert, #tab-dashboard .none { font-size:.95rem; margin:0; }
+#tonightFor:empty, #tonightMeta:empty { display:none; }
+#tonightMeta { font-size:.8rem; }
+#tab-dashboard .upc { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; padding:3px 0; min-height:40px; }
+#tab-dashboard .upc .when { flex:none; width:5.6em; font-size:.95rem; }
+#tab-dashboard .upc small { display:block; font-size:.7rem; line-height:1.1; }
+#tab-dashboard .upc .what { flex:1; width:auto; display:flex; flex-direction:row; align-items:center; gap:8px; font-size:.95rem; line-height:1.15; }
+#tab-dashboard .upc .pics { display:flex; flex:none; min-width:68px; justify-content:center; gap:2px; }
+#tab-dashboard .upc .pic { width:32px; height:34px; border-radius:8px; }
+html:not([data-theme="classic"]) #tab-dashboard .card { padding-left:14px; padding-right:14px; }
+.tight #tab-dashboard { gap:6px; }
+.tight #tab-dashboard .card { padding:8px 10px; gap:3px; }
+.tight #tab-dashboard .trash .pic { width:38px; height:38px; }
+.tight #tab-dashboard .upc { min-height:32px; padding:1px 0; }
+.tight #tab-dashboard .upc .pic { width:26px; height:28px; }
+.tighter #tonightMeta, .tighter #tonightFor { display:none; }
+.tighter #tab-dashboard .card-title { font-size:.95rem; padding-top:2px; padding-bottom:2px; }
+.tighter header { padding-top:4px; padding-bottom:4px; }
+</style>
 </head>
 <body>
 
@@ -253,11 +282,12 @@ header { background:var(--bg); border-bottom:0; }
         <!-- DASHBOARD -->
         <section id="tab-dashboard">
             <div class="card today">
-                <h2 class="card-title">Oggi ritirano</h2>
+                <h2 class="card-title">Ritiro di oggi</h2>
                 <div id="todayTrash"></div>
             </div>
             <div class="card tonight">
-                <h2 class="card-title">Da esporre stasera</h2>
+                <h2 class="card-title">Stasera esponi</h2>
+                <div id="tonightFor" class="muted small"></div>
                 <div id="tonightTrash">Caricamento…</div>
                 <div id="tonightMeta" class="muted"></div>
             </div>
@@ -352,7 +382,7 @@ header { background:var(--bg); border-bottom:0; }
 const __m = {};
 __m['config'] = (function () {
 // Costanti e valori predefiniti dell'app.
-const APP_VERSION = '6.6.0';
+const APP_VERSION = '6.7.0';
 
 const KEYS = {
     types: 'raccolta_smart_types',
@@ -1105,14 +1135,18 @@ function fill(id, date, empty) {
     const items = getActiveItemsForDate(date);
     const h = settings.holidays ? holidayName(date) : '';
     const warn = items.length && h ? `<p class="alert">Festivo (${esc(h)}): il ritiro potrebbe essere sospeso.</p>` : '';
-    $(id).innerHTML = items.length ? warn + trashRows(items, true) : `<p class="none">${empty}</p>`;
+    $(id).innerHTML = items.length ? warn + `<div class="chips">${trashRows(items, false)}</div>` : `<p class="none">${empty}</p>`;
+    return items.length;
 }
+const shortDay = d => `${dayById(d.getDay()).name.slice(0, 3)} ${d.getDate()}/${pad(d.getMonth() + 1)}`;
 
 function renderDashboard() {
-    const now = new Date();
+    const now = new Date(), next = addDays(now, 1);
     lastRenderDay = ymd(now);
-    fill('todayTrash', now, 'Oggi non passa nessun ritiro.');
-    fill('tonightTrash', addDays(now, 1), 'Stasera non devi esporre niente.');
+    // senza ritiri oggi la scheda non serve: niente messaggi che sembrano in contrasto con quello di stasera
+    $('todayTrash').parentElement.hidden = !fill('todayTrash', now, '');
+    const out = fill('tonightTrash', next, 'Niente: domani non passa nessun ritiro.');
+    $('tonightFor').textContent = out ? `per il ritiro di domani, ${shortDay(next)}` : '';
     $('tonightMeta').textContent = settings.gcalAlerts ? `Avviso da Google Calendar alle ${settings.notifTime}`
         : settings.notifEnabled && notifGranted() ? `Avviso alle ${settings.notifTime}` : '';
 
@@ -1121,15 +1155,22 @@ function renderDashboard() {
         const d = addDays(now, i);
         const its = getActiveItemsForDate(d);
         const hol = settings.holidays && its.length ? holidayName(d) : '';
-        const what = its.length
-            ? document.documentElement.dataset.theme === 'classic'
-                ? its.map(it => { const t = typeInfo(it.type); return `<span class="w">${pic(t)}<span>${esc(t.name)}</span></span>`; }).join('')
-                : `<span class="w"><span class="pics">${its.map(it => pic(typeInfo(it.type))).join('')}</span><span>${its.map(it => esc(typeInfo(it.type).name)).join(' &amp; ')}</span></span>`
-            : '<span class="muted">Nessun ritiro</span>';
-        up += `<div class="upc"><span class="when">${esc(dayById(d.getDay()).name.slice(0, 3))} ${d.getDate()}/${pad(d.getMonth() + 1)}${hol ? `<small>${esc(hol)}</small>` : ''}</span><span class="what">${what}</span></div>`;
+        if (!its.length) continue;
+        const what = `<span class="pics">${its.map(it => pic(typeInfo(it.type))).join('')}</span><span>${its.map(it => esc(typeInfo(it.type).name)).join(' e ')}</span>`;
+        up += `<div class="upc"><span class="when">${esc(shortDay(d))}${hol ? `<small>${esc(hol)}</small>` : ''}</span><span class="what">${what}</span></div>`;
     }
-    $('upcoming').innerHTML = up;
+    $('upcoming').innerHTML = up || '<p class="muted">Nessun ritiro in programma</p>';
+    fit();
 }
+
+// se lo schermo e' basso, stringe ancora per evitare lo scorrimento
+function fit() {
+    const root = document.documentElement;
+    root.classList.remove('tight', 'tighter');
+    ['tight', 'tighter'].forEach(c => { if (!$('tab-dashboard').hidden && root.scrollHeight > root.clientHeight) root.classList.add(c); });
+}
+window.addEventListener('resize', fit);
+document.fonts?.ready.then(fit);
 
 return { renderedDay, renderDashboard, pic };
 })();
